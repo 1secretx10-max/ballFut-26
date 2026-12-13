@@ -4,61 +4,94 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ballFut 26</title>
+<title>ballFut 26 v0.3</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#101820;color:white;font-family:Arial;text-align:center}
-h1{font-size:44px;color:#45e58a;margin:25px}
-button{background:#19bd68;color:white;border:0;border-radius:12px;padding:15px 28px;font-size:19px;font-weight:bold;cursor:pointer;margin:8px}
-button:hover{background:#10e47a}
-#menu{padding:25px}
+h1{font-size:44px;color:#54ed91}
+button{border:0;border-radius:12px;padding:13px 23px;margin:6px;background:#20b968;color:white;font-weight:bold;font-size:17px;cursor:pointer}
+button:hover{filter:brightness(1.2)}
 #game{display:none;padding:8px}
-canvas{display:block;width:100%;max-width:1100px;height:auto;margin:12px auto;border-radius:10px}
-#info{font-size:18px;margin:12px}
-.small{color:#aebfbd}
+#menu{padding:25px}
+canvas{width:100%;max-width:1100px;height:auto;display:block;margin:10px auto;border-radius:12px}
+#info{font-size:19px;margin:12px}
+.blue{background:#168cff}
+.red{background:#ed3c48}
+.small{color:#aebfc4}
 </style>
 </head>
 <body>
 
 <div id="menu">
 <h1>⚽ ballFut 26</h1>
-<p>ТВОЯ ФУТБОЛЬНАЯ ИГРА</p>
-<button onclick="startGame()">ИГРАТЬ</button>
-<p class="small">2D FOOTBALL SIMULATOR</p>
-<p class="small">Игрок №17</p>
+<h2>НОВАЯ ВЕРСИЯ 0.3</h2>
+<p>Выбери свою команду</p>
+<button class="blue" onclick="startGame('blue')">🔵 СИНИЕ</button>
+<button class="red" onclick="startGame('red')">🔴 КРАСНЫЕ</button>
+<p class="small">Новая физика • Финты • 3D-графика</p>
 </div>
 
 <div id="game">
-<h2>ТРЕНИРОВОЧНАЯ АРЕНА</h2>
-<div id="info">ГОЛЫ: 0 | WASD — движение | ПРОБЕЛ — удар</div>
+<h2>⚽ BALLFUT 26</h2>
+<div id="info">0 : 0</div>
 <canvas id="field" width="1100" height="650"></canvas>
-<p>W A S D — движение | ПРОБЕЛ — удар</p>
+<p>WASD — движение | ПРОБЕЛ — удар | Q / E — финты</p>
 <button onclick="backMenu()">В МЕНЮ</button>
-<button onclick="resetGame()">ЗАНОВО</button>
+<button onclick="resetMatch()">НОВЫЙ МАТЧ</button>
 </div>
 
 <script>
-const canvas=document.getElementById("field");
-const ctx=canvas.getContext("2d");
-
-let player={x:550,y:480,r:21};
-let ball={x:550,y:325,r:11,vx:0,vy:0};
-let keys={};
-let playing=false;
-let goals=0;
-let shake=0;
-let goalSide=0;
-let message="";
-let messageTime=0;
-let lastKick=0;
-
+const c=document.getElementById("field");
+const ctx=c.getContext("2d");
 const W=1100,H=650;
 
-function startGame(){
+let team="blue",opponent="red";
+let playing=false;
+let keys={};
+let scoreBlue=0,scoreRed=0;
+let tick=0;
+let goalText="";
+let goalTimer=0;
+
+const player={
+ x:330,y:325,vx:0,vy:0,
+ fx:1,fy:0,r:22,
+ anim:0,feint:0
+};
+
+const ball={
+ x:365,y:325,vx:0,vy:0,
+ r:12,spin:0,angle:0,
+ attached:true
+};
+
+let beads=[];
+
+function createNet(){
+ beads=[];
+ for(let side of [-1,1]){
+  for(let row=0;row<14;row++){
+   for(let col=0;col<5;col++){
+    beads.push({
+     side,
+     x:side<0?7+col*6:1093-col*6,
+     y:270+row*9,
+     ox:side<0?7+col*6:1093-col*6,
+     oy:270+row*9,
+     vx:0,vy:0,r:3
+    });
+   }
+  }
+ }
+}
+
+function startGame(t){
+ team=t;
+ opponent=t==="blue"?"red":"blue";
  document.getElementById("menu").style.display="none";
  document.getElementById("game").style.display="block";
  playing=true;
- resetPositions();
+ resetMatch();
 }
 
 function backMenu(){
@@ -67,23 +100,35 @@ function backMenu(){
  document.getElementById("menu").style.display="block";
 }
 
-function resetPositions(){
- player.x=550;player.y=480;
- ball.x=550;ball.y=325;
- ball.vx=0;ball.vy=0;
+function resetMatch(){
+ scoreBlue=0;scoreRed=0;
+ resetPositions();
+ createNet();
+ updateScore();
 }
 
-function resetGame(){
- goals=0;
- document.getElementById("info").textContent="ГОЛЫ: 0 | WASD — движение | ПРОБЕЛ — удар";
- resetPositions();
+function resetPositions(){
+ player.x=team==="blue"?330:770;
+ player.y=325;
+ player.fx=team==="blue"?1:-1;
+ player.fy=0;
+ player.vx=0;player.vy=0;
+ ball.x=player.x+35*player.fx;
+ ball.y=player.y;
+ ball.vx=0;ball.vy=0;
+ ball.spin=0;
+ ball.attached=true;
+}
+
+function updateScore(){
+ document.getElementById("info").textContent=
+ "🔵 "+scoreBlue+" : "+scoreRed+" 🔴";
 }
 
 document.addEventListener("keydown",e=>{
- const k=e.key.toLowerCase();
- if(["w","a","s","d"," ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();
+ let k=e.key.toLowerCase();
+ if(["w","a","s","d"," ","q","e"].includes(k))e.preventDefault();
  keys[k]=true;
- if(e.code==="Space" && !e.repeat)kick();
 });
 
 document.addEventListener("keyup",e=>{
@@ -91,124 +136,304 @@ document.addEventListener("keyup",e=>{
 });
 
 function kick(){
+ if(!ball.attached)return;
+
+ let side=0;
+ if(keys.a)side=-1;
+ if(keys.d)side=1;
+
+ let dx=player.fx;
+ let dy=player.fy;
+
+ let power=13;
+ ball.vx=dx*power-dy*side*4;
+ ball.vy=dy*power+dx*side*4;
+
+ // Боковое вращение
+ ball.spin=side*0.12;
+ ball.attached=false;
+}
+
+let spaceWasDown=false;
+
+function update(){
  if(!playing)return;
- const dx=ball.x-player.x;
- const dy=ball.y-player.y;
- const d=Math.hypot(dx,dy);
- if(d<75){
-  const distance=Math.max(d,1);
-  ball.vx=dx/distance*12;
-  ball.vy=dy/distance*12;
-  lastKick=Date.now();
- }
-}
+ tick++;
 
-function circle(x,y,r,color){
- ctx.beginPath();
- ctx.arc(x,y,r,0,Math.PI*2);
- ctx.fillStyle=color;
- ctx.fill();
-}
+ let dx=0,dy=0;
+ if(keys.w)dy--;
+ if(keys.s)dy++;
+ if(keys.a)dx--;
+ if(keys.d)dx++;
 
-function drawGrass(){
- ctx.fillStyle="#9cae38";
- ctx.fillRect(0,0,W,H);
+ let speed=3.8;
+ if(keys.q||keys.e){
+  speed=2.8;
+  player.feint=keys.q?-1:1;
+ }else player.feint*=0.8;
 
- for(let i=0;i<11;i++){
-  ctx.fillStyle=i%2===0?"#a9ba43":"#99aa36";
-  ctx.fillRect(i*100,0,100,H);
+ if(dx||dy){
+  let len=Math.hypot(dx,dy);
+  dx/=len;dy/=len;
+  player.fx=dx;
+  player.fy=dy;
+  player.anim+=0.25;
  }
 
- // Текстура травы
- for(let i=0;i<500;i++){
-  let x=(i*137)%W;
-  let y=(i*83)%H;
-  ctx.fillStyle="rgba(255,255,150,.12)";
-  ctx.fillRect(x,y,3,2);
+ player.vx+=(dx*speed-player.vx)*0.35;
+ player.vy+=(dy*speed-player.vy)*0.35;
+ player.x+=player.vx;
+ player.y+=player.vy;
+
+ player.x=Math.max(65,Math.min(1035,player.x));
+ player.y=Math.max(65,Math.min(585,player.y));
+
+ player.anim+=0.04;
+
+ if(keys[" "]&&!spaceWasDown)kick();
+ spaceWasDown=!!keys[" "];
+
+ // Приклеивание мяча при касании
+ let distance=Math.hypot(ball.x-player.x,ball.y-player.y);
+ if(!ball.attached&&distance<player.r+ball.r+5){
+  ball.attached=true;
+  ball.vx=0;ball.vy=0;
  }
-}
 
-function drawField(){
- drawGrass();
+ if(ball.attached){
+  let wobble=Math.sin(tick*0.23)*2;
+  let side=player.feint*12;
+  let targetX=player.x+player.fx*34-player.fy*side;
+  let targetY=player.y+player.fy*34+player.fx*side+wobble;
+  ball.x+=(targetX-ball.x)*0.35;
+  ball.y+=(targetY-ball.y)*0.35;
+  ball.angle+=0.08;
+ }else{
+  // Вращение и движение
+  ball.vx+=-ball.vy*ball.spin;
+  ball.vy+=ball.vx*ball.spin;
+  ball.x+=ball.vx;
+  ball.y+=ball.vy;
+  ball.vx*=0.988;
+  ball.vy*=0.988;
+  ball.spin*=0.993;
+  ball.angle+=Math.hypot(ball.vx,ball.vy)*0.035;
 
- ctx.strokeStyle="#fff";
- ctx.lineWidth=4;
- ctx.strokeRect(35,35,1030,580);
+  // Столкновения с боковыми стенами
+  if(ball.y<35+ball.r||ball.y>615-ball.r){
+   ball.vy*=-0.78;
+   ball.y=Math.max(35+ball.r,Math.min(615-ball.r,ball.y));
+  }
 
- ctx.beginPath();
- ctx.moveTo(550,35);
- ctx.lineTo(550,615);
- ctx.stroke();
+  // Ворота и гол
+  if(ball.x<35&&ball.y>260&&ball.y<390){
+   if(team==="red")scoreRed++;else scoreBlue++;
+   goal("ЛЕВЫЕ ВОРОТА");
+   return;
+  }
+  if(ball.x>1065&&ball.y>260&&ball.y<390){
+   if(team==="blue")scoreRed++;else scoreBlue++;
+   goal("ПРАВЫЕ ВОРОТА");
+   return;
+  }
 
- ctx.beginPath();
- ctx.arc(550,325,85,0,Math.PI*2);
- ctx.stroke();
+  // Удар о штанги
+  if((ball.x<43||ball.x>1057)&&
+     (Math.abs(ball.y-260)<ball.r+5||
+      Math.abs(ball.y-390)<ball.r+5)){
+   ball.vy*=-0.85;
+   ball.vx*=-0.65;
+  }
 
- circle(550,325,5,"white");
-
- // Штрафные площади
- ctx.strokeRect(390,35,320,120);
- ctx.strokeRect(455,35,190,55);
- ctx.strokeRect(390,495,320,120);
- ctx.strokeRect(455,565,190,50);
-
- circle(550,120,4,"white");
- circle(550,530,4,"white");
-}
-
-// Сетка ворот из маленьких кружков
-function drawGoal(y,side){
- let active=shake>0 && goalSide===side;
- let offset=active?Math.sin(shake*1.8)*9:0;
-
- ctx.save();
- ctx.translate(offset,0);
-
- let top=y===0?0:615;
- let bottom=y===0?35:650;
-
- ctx.fillStyle="#dce5e5";
- ctx.fillRect(460,top,180,bottom-top);
-
- ctx.fillStyle="#879b9b";
- ctx.fillRect(465,top,170,bottom-top);
-
- for(let x=470;x<=630;x+=10){
-  for(let yy=top+5;yy<bottom;yy+=9){
-   circle(x,yy,2.1,"#eaf2e8");
+  // Столкновение с боковыми границами
+  if(ball.x<20||ball.x>1080){
+   ball.vx*=-0.8;
+   ball.x=Math.max(20,Math.min(1080,ball.x));
   }
  }
 
- ctx.strokeStyle="white";
- ctx.lineWidth=7;
- ctx.strokeRect(460,top,180,bottom-top);
+ updateNet();
+}
 
- ctx.restore();
+function goal(where){
+ goalText="ГООООЛ!!!";
+ goalTimer=100;
+ updateScore();
+ ball.attached=false;
+ resetPositions();
+}
+
+function updateNet(){
+ for(let b of beads){
+  let dx=b.x-b.ox;
+  let dy=b.y-b.oy;
+  b.vx+=-dx*0.12;
+  b.vy+=-dy*0.12;
+  b.vx*=0.88;
+  b.vy*=0.88;
+
+  if(!ball.attached){
+   let dist=Math.hypot(ball.x-b.x,ball.y-b.y);
+   if(dist<ball.r+b.r+4){
+    let nx=(b.x-ball.x)/(dist||1);
+    let ny=(b.y-ball.y)/(dist||1);
+    b.vx+=nx*2;
+    b.vy+=ny*2;
+    ball.vx-=nx*0.6;
+    ball.vy-=ny*0.6;
+   }
+  }
+
+  b.x+=b.vx;
+  b.y+=b.vy;
+ }
+}
+
+function gradientCircle(x,y,r,light,dark){
+ let g=ctx.createRadialGradient(
+  x-r*.4,y-r*.5,1,x,y,r*1.2
+ );
+ g.addColorStop(0,light);
+ g.addColorStop(1,dark);
+ ctx.fillStyle=g;
+ ctx.beginPath();
+ ctx.arc(x,y,r,0,Math.PI*2);
+ ctx.fill();
+}
+
+function drawPitch(){
+ // Гладкое яркое поле
+ let g=ctx.createLinearGradient(0,0,0,H);
+ g.addColorStop(0,"#b6ca42");
+ g.addColorStop(0.5,"#c5d64c");
+ g.addColorStop(1,"#a9bf36");
+ ctx.fillStyle=g;
+ ctx.fillRect(0,0,W,H);
+
+ // Мягкие широкие полосы
+ for(let i=0;i<11;i++){
+  ctx.fillStyle=i%2?"rgba(255,255,120,.07)":"rgba(65,130,25,.045)";
+  ctx.fillRect(i*100,0,100,H);
+ }
+
+ // Мягкая тень поля
+ ctx.shadowColor="rgba(0,0,0,.25)";
+ ctx.shadowBlur=15;
+ ctx.strokeStyle="#fff8d9";
+ ctx.lineWidth=6;
+ ctx.lineJoin="round";
+ ctx.strokeRect(35,8,1030,634);
+ ctx.shadowBlur=0;
+
+ // Мультяшная разметка
+ ctx.strokeStyle="#fffdf0";
+ ctx.lineWidth=5;
+ ctx.lineCap="round";
+
+ ctx.beginPath();
+ ctx.moveTo(550,8);ctx.lineTo(550,642);
+ ctx.stroke();
+
+ ctx.beginPath();
+ ctx.arc(550,325,82,0,Math.PI*2);
+ ctx.stroke();
+
+ gradientCircle(550,325,4,"white","#d7e4c2");
+
+ // Штрафные площади
+ ctx.strokeRect(35,145,190,360);
+ ctx.strokeRect(35,235,55,180);
+ ctx.strokeRect(875,145,190,360);
+ ctx.strokeRect(1010,235,55,180);
+
+ // Дуги
+ ctx.beginPath();
+ ctx.arc(225,325,72,-Math.PI/2,Math.PI/2);
+ ctx.stroke();
+ ctx.beginPath();
+ ctx.arc(875,325,72,Math.PI/2,Math.PI*1.5);
+ ctx.stroke();
+
+ // Угловые дуги
+ for(let x of [35,1065]){
+  for(let y of [8,642]){
+   ctx.beginPath();
+   ctx.arc(x,y,18,0,Math.PI*2);
+   ctx.stroke();
+  }
+ }
+}
+
+function drawGoal(side,color){
+ let x=side==="left"?5:1065;
+ let y=255;
+ let width=30;
+ let height=140;
+
+ // Тень ворот
+ ctx.fillStyle="rgba(0,0,0,.25)";
+ ctx.fillRect(x+4,y+5,width,height);
+
+ // Внутренняя поверхность
+ ctx.fillStyle="rgba(30,40,30,.12)";
+ ctx.fillRect(x,y,width,height);
+
+ // Круглые элементы сетки
+ for(let row=0;row<14;row++){
+  for(let col=0;col<4;col++){
+   let px=x+4+col*7;
+   let py=y+5+row*10;
+   gradientCircle(px,py,2.8,"#ffffff","#7e8b88");
+  }
+ }
+
+ // Цветные штанги
+ ctx.lineCap="round";
+ ctx.strokeStyle=color;
+ ctx.lineWidth=9;
+ ctx.beginPath();
+ ctx.moveTo(x,y);
+ ctx.lineTo(x+width,y);
+ ctx.lineTo(x+width,y+height);
+ ctx.lineTo(x,y+height);
+ ctx.stroke();
+
+ // Блики
+ ctx.strokeStyle="rgba(255,255,255,.65)";
+ ctx.lineWidth=2;
+ ctx.beginPath();
+ ctx.moveTo(x+2,y+3);
+ ctx.lineTo(x+width-2,y+3);
+ ctx.stroke();
 }
 
 function drawPlayer(){
  // Тень
+ ctx.fillStyle="rgba(0,0,0,.3)";
  ctx.beginPath();
- ctx.ellipse(player.x+3,player.y+7,23,14,0,0,Math.PI*2);
- ctx.fillStyle="rgba(0,0,0,.35)";
+ ctx.ellipse(player.x+4,player.y+9,25,16,0,0,Math.PI*2);
  ctx.fill();
 
- // Объёмный круг
- let g=ctx.createRadialGradient(
-  player.x-8,player.y-10,2,
-  player.x,player.y,24
- );
- g.addColorStop(0,"#a8eaff");
- g.addColorStop(.3,"#39aaff");
- g.addColorStop(.75,"#0872dc");
- g.addColorStop(1,"#063d8d");
+ // Анимация ног
+ let leg=Math.sin(player.anim)*5;
+ ctx.strokeStyle="#18212b";
+ ctx.lineWidth=7;
+ ctx.lineCap="round";
+ ctx.beginPath();
+ ctx.moveTo(player.x-7,player.y+10);
+ ctx.lineTo(player.x-9+leg,player.y+22);
+ ctx.moveTo(player.x+7,player.y+10);
+ ctx.lineTo(player.x+9-leg,player.y+22);
+ ctx.stroke();
 
- circle(player.x,player.y,22,g);
-
- ctx.strokeStyle="#b9e8ff";
+ let color=team==="blue"?"#168cff":"#f04450";
+ let dark=team==="blue"?"#03458e":"#941c2b";
+ gradientCircle(player.x,player.y,23,
+  team==="blue"?"#bcecff":"#ffb7b7",color);
+ ctx.strokeStyle=dark;
  ctx.lineWidth=2;
  ctx.beginPath();
- ctx.arc(player.x,player.y,21,0,Math.PI*2);
+ ctx.arc(player.x,player.y,22,0,Math.PI*2);
  ctx.stroke();
 
  ctx.fillStyle="white";
@@ -219,104 +444,53 @@ function drawPlayer(){
 }
 
 function drawBall(){
+ // Тень
+ ctx.fillStyle="rgba(0,0,0,.32)";
  ctx.beginPath();
- ctx.ellipse(ball.x+3,ball.y+5,12,7,0,0,Math.PI*2);
- ctx.fillStyle="rgba(0,0,0,.35)";
+ ctx.ellipse(ball.x+4,ball.y+8,13,7,0,0,Math.PI*2);
  ctx.fill();
 
- let g=ctx.createRadialGradient(
-  ball.x-4,ball.y-5,1,
-  ball.x,ball.y,13
- );
- g.addColorStop(0,"white");
- g.addColorStop(.8,"#e4e4e4");
- g.addColorStop(1,"#777");
+ ctx.save();
+ ctx.translate(ball.x,ball.y);
+ ctx.rotate(ball.angle);
 
- circle(ball.x,ball.y,11,g);
+ gradientCircle(0,0,12,"#ffffff","#b8c1c8");
 
- ctx.strokeStyle="#333";
- ctx.lineWidth=1;
- ctx.beginPath();
- ctx.arc(ball.x,ball.y,8,0,Math.PI*2);
- ctx.stroke();
+ ctx.fillStyle="#242a30";
+ for(let i=0;i<5;i++){
+  let a=i*Math.PI*2/5;
+  ctx.beginPath();
+  ctx.arc(Math.cos(a)*6,Math.sin(a)*6,2.5,0,Math.PI*2);
+  ctx.fill();
+ }
+ ctx.restore();
 }
 
-function scoreGoal(side){
- goals++;
- shake=22;
- goalSide=side;
- message="ГОООООЛ!!!";
- messageTime=100;
- resetPositions();
- document.getElementById("info").textContent=
- "ГОЛЫ: "+goals+" | WASD — движение | ПРОБЕЛ — удар";
-}
-
-function update(){
- if(!playing)return;
-
- let dx=0,dy=0;
- if(keys["w"]||keys["arrowup"])dy--;
- if(keys["s"]||keys["arrowdown"])dy++;
- if(keys["a"]||keys["arrowleft"])dx--;
- if(keys["d"]||keys["arrowright"])dx++;
-
- if(dx||dy){
-  let d=Math.hypot(dx,dy);
-  player.x+=dx/d*4.5;
-  player.y+=dy/d*4.5;
+function drawNetBeads(){
+ for(let b of beads){
+  gradientCircle(b.x,b.y,b.r,"#ffffff","#738080");
  }
-
- player.x=Math.max(60,Math.min(1040,player.x));
- player.y=Math.max(60,Math.min(590,player.y));
-
- ball.x+=ball.vx;
- ball.y+=ball.vy;
- ball.vx*=.985;
- ball.vy*=.985;
-
- // Физика ворот и голы
- if(ball.x>460 && ball.x<640){
-  if(ball.y<35 && ball.y>5 && ball.vy<0){
-   scoreGoal(1);
-   return;
-  }
-  if(ball.y>615 && ball.y<645 && ball.vy>0){
-   scoreGoal(2);
-   return;
-  }
- }
-
- // Столкновения с границами
- if(ball.x-ball.r<35 || ball.x+ball.r>1065){
-  ball.vx*=-.8;
-  ball.x=Math.max(46,Math.min(1054,ball.x));
- }
- if(ball.y-ball.r<35 || ball.y+ball.r>615){
-  ball.vy*=-.8;
-  ball.y=Math.max(46,Math.min(604,ball.y));
- }
-
- if(shake>0)shake--;
- if(messageTime>0)messageTime--;
 }
 
 function draw(){
  ctx.clearRect(0,0,W,H);
- drawField();
- drawGoal(0,1);
- drawGoal(615,2);
- drawBall();
- drawPlayer();
+ drawPitch();
 
- if(messageTime>0){
-  ctx.fillStyle="white";
-  ctx.font="bold 48px Arial";
+ drawGoal("left",team==="blue"?"#168cff":"#ed3c48");
+ drawGoal("right",team==="blue"?"#ed3c48":"#168cff");
+
+ drawNetBeads();
+ drawPlayer();
+ drawBall();
+
+ if(goalTimer>0){
+  goalTimer--;
+  ctx.fillStyle="rgba(0,0,0,.3)";
+  ctx.fillRect(300,265,500,100);
+  ctx.fillStyle="#fff";
+  ctx.font="bold 54px Arial";
   ctx.textAlign="center";
-  ctx.shadowColor="#000";
-  ctx.shadowBlur=10;
-  ctx.fillText(message,550,325);
-  ctx.shadowBlur=0;
+  ctx.fillText(goalText,550,335);
  }
 }
 
@@ -328,6 +502,7 @@ function loop(){
  requestAnimationFrame(loop);
 }
 
+createNet();
 loop();
 </script>
 </body>
