@@ -3,56 +3,62 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ballFut 26</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101820;color:white;font-family:Arial,sans-serif;text-align:center}
-h1{font-size:42px;color:#39d879;margin:25px 0 8px}
-button{border:0;border-radius:12px;padding:15px 28px;font-size:18px;font-weight:bold;cursor:pointer;margin:8px;background:#25bd68;color:white}
-button:disabled{background:#444;color:#999;cursor:not-allowed}
-#menu{padding:20px}
-#game{display:none;padding:10px}
-canvas{width:100%;max-width:1100px;background:#218b43;border:4px solid white;border-radius:8px;display:block;margin:10px auto}
-#info{font-size:17px;margin:10px}
-.small{color:#b8c6d1;font-size:14px}
+body{margin:0;background:#101820;color:white;font-family:Arial;text-align:center}
+h1{font-size:44px;color:#45e58a;margin:25px}
+button{background:#19bd68;color:white;border:0;border-radius:12px;padding:15px 28px;font-size:19px;font-weight:bold;cursor:pointer;margin:8px}
+button:hover{background:#10e47a}
+#menu{padding:25px}
+#game{display:none;padding:8px}
+canvas{display:block;width:100%;max-width:1100px;height:auto;margin:12px auto;border-radius:10px}
+#info{font-size:18px;margin:12px}
+.small{color:#aebfbd}
 </style>
 </head>
 <body>
 
 <div id="menu">
 <h1>⚽ ballFut 26</h1>
-<p>Твой футбольный симулятор!</p>
-<button onclick="startGame()">Тренировочная арена</button><br>
-<button disabled>Начать матч (11 на 11) — скоро</button><br>
-<button disabled>Настройки — скоро</button>
-<p class="small">Первая версия игры</p>
+<p>ТВОЯ ФУТБОЛЬНАЯ ИГРА</p>
+<button onclick="startGame()">ИГРАТЬ</button>
+<p class="small">2D FOOTBALL SIMULATOR</p>
+<p class="small">Игрок №17</p>
 </div>
 
 <div id="game">
 <h2>ТРЕНИРОВОЧНАЯ АРЕНА</h2>
-<div id="info">Игрок №17 | WASD — движение | ПРОБЕЛ — удар</div>
+<div id="info">ГОЛЫ: 0 | WASD — движение | ПРОБЕЛ — удар</div>
 <canvas id="field" width="1100" height="650"></canvas>
-<p>W A S D — движение | Пробел — удар по мячу</p>
-<button onclick="backMenu()">В меню</button>
-<button onclick="resetGame()">Начать заново</button>
+<p>W A S D — движение | ПРОБЕЛ — удар</p>
+<button onclick="backMenu()">В МЕНЮ</button>
+<button onclick="resetGame()">ЗАНОВО</button>
 </div>
 
 <script>
 const canvas=document.getElementById("field");
 const ctx=canvas.getContext("2d");
 
-let player={x:550,y:480,r:20,speed:4};
-let ball={x:550,y:325,r:10,vx:0,vy:0};
+let player={x:550,y:480,r:21};
+let ball={x:550,y:325,r:11,vx:0,vy:0};
 let keys={};
 let playing=false;
-let kicks=Number(localStorage.getItem("bf26kicks")||0);
+let goals=0;
+let shake=0;
+let goalSide=0;
+let message="";
+let messageTime=0;
+let lastKick=0;
+
+const W=1100,H=650;
 
 function startGame(){
  document.getElementById("menu").style.display="none";
  document.getElementById("game").style.display="block";
  playing=true;
- draw();
+ resetPositions();
 }
 
 function backMenu(){
@@ -61,32 +67,39 @@ function backMenu(){
  document.getElementById("menu").style.display="block";
 }
 
-function resetGame(){
+function resetPositions(){
  player.x=550;player.y=480;
  ball.x=550;ball.y=325;
  ball.vx=0;ball.vy=0;
- draw();
+}
+
+function resetGame(){
+ goals=0;
+ document.getElementById("info").textContent="ГОЛЫ: 0 | WASD — движение | ПРОБЕЛ — удар";
+ resetPositions();
 }
 
 document.addEventListener("keydown",e=>{
- keys[e.key.toLowerCase()]=true;
- if(e.code==="Space"){
-  e.preventDefault();
-  kick();
- }
- if(e.key==="Escape")backMenu();
+ const k=e.key.toLowerCase();
+ if(["w","a","s","d"," ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();
+ keys[k]=true;
+ if(e.code==="Space" && !e.repeat)kick();
 });
-document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+document.addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
 
 function kick(){
+ if(!playing)return;
  const dx=ball.x-player.x;
  const dy=ball.y-player.y;
  const d=Math.hypot(dx,dy);
- if(d<65){
-  ball.vx=dx/d*11;
-  ball.vy=dy/d*11;
-  kicks++;
-  localStorage.setItem("bf26kicks",kicks);
+ if(d<75){
+  const distance=Math.max(d,1);
+  ball.vx=dx/distance*12;
+  ball.vy=dy/distance*12;
+  lastKick=Date.now();
  }
 }
 
@@ -97,24 +110,34 @@ function circle(x,y,r,color){
  ctx.fill();
 }
 
-function drawField(){
- ctx.fillStyle="#218b43";
- ctx.fillRect(0,0,1100,650);
+function drawGrass(){
+ ctx.fillStyle="#9cae38";
+ ctx.fillRect(0,0,W,H);
 
  for(let i=0;i<11;i++){
-  if(i%2===0){
-   ctx.fillStyle="rgba(0,0,0,.055)";
-   ctx.fillRect(i*100,0,100,650);
-  }
+  ctx.fillStyle=i%2===0?"#a9ba43":"#99aa36";
+  ctx.fillRect(i*100,0,100,H);
  }
 
- ctx.strokeStyle="white";
+ // Текстура травы
+ for(let i=0;i<500;i++){
+  let x=(i*137)%W;
+  let y=(i*83)%H;
+  ctx.fillStyle="rgba(255,255,150,.12)";
+  ctx.fillRect(x,y,3,2);
+ }
+}
+
+function drawField(){
+ drawGrass();
+
+ ctx.strokeStyle="#fff";
  ctx.lineWidth=4;
- ctx.strokeRect(35,30,1030,590);
+ ctx.strokeRect(35,35,1030,580);
 
  ctx.beginPath();
- ctx.moveTo(550,30);
- ctx.lineTo(550,620);
+ ctx.moveTo(550,35);
+ ctx.lineTo(550,615);
  ctx.stroke();
 
  ctx.beginPath();
@@ -123,47 +146,110 @@ function drawField(){
 
  circle(550,325,5,"white");
 
- ctx.strokeRect(390,30,320,120);
- ctx.strokeRect(455,30,190,55);
- ctx.strokeRect(390,500,320,120);
- ctx.strokeRect(455,565,190,55);
+ // Штрафные площади
+ ctx.strokeRect(390,35,320,120);
+ ctx.strokeRect(455,35,190,55);
+ ctx.strokeRect(390,495,320,120);
+ ctx.strokeRect(455,565,190,50);
 
- ctx.strokeRect(465,0,170,30);
- ctx.strokeRect(465,620,170,30);
+ circle(550,120,4,"white");
+ circle(550,530,4,"white");
 }
 
-function draw(){
- if(!playing)return;
+// Сетка ворот из маленьких кружков
+function drawGoal(y,side){
+ let active=shake>0 && goalSide===side;
+ let offset=active?Math.sin(shake*1.8)*9:0;
 
- ctx.clearRect(0,0,1100,650);
- drawField();
+ ctx.save();
+ ctx.translate(offset,0);
 
- // Ворота
- ctx.fillStyle="#ddd";
- ctx.fillRect(465,0,170,12);
- ctx.fillRect(465,638,170,12);
+ let top=y===0?0:615;
+ let bottom=y===0?35:650;
 
- // Мяч
- circle(ball.x,ball.y,ball.r+2,"#333");
- circle(ball.x,ball.y,ball.r,"white");
- circle(ball.x-3,ball.y-3,2,"#222");
+ ctx.fillStyle="#dce5e5";
+ ctx.fillRect(460,top,180,bottom-top);
 
- // Игрок
- circle(player.x,player.y,player.r+3,"#102d58");
- circle(player.x,player.y,player.r,"#1688ff");
+ ctx.fillStyle="#879b9b";
+ ctx.fillRect(465,top,170,bottom-top);
+
+ for(let x=470;x<=630;x+=10){
+  for(let yy=top+5;yy<bottom;yy+=9){
+   circle(x,yy,2.1,"#eaf2e8");
+  }
+ }
+
+ ctx.strokeStyle="white";
+ ctx.lineWidth=7;
+ ctx.strokeRect(460,top,180,bottom-top);
+
+ ctx.restore();
+}
+
+function drawPlayer(){
+ // Тень
+ ctx.beginPath();
+ ctx.ellipse(player.x+3,player.y+7,23,14,0,0,Math.PI*2);
+ ctx.fillStyle="rgba(0,0,0,.35)";
+ ctx.fill();
+
+ // Объёмный круг
+ let g=ctx.createRadialGradient(
+  player.x-8,player.y-10,2,
+  player.x,player.y,24
+ );
+ g.addColorStop(0,"#a8eaff");
+ g.addColorStop(.3,"#39aaff");
+ g.addColorStop(.75,"#0872dc");
+ g.addColorStop(1,"#063d8d");
+
+ circle(player.x,player.y,22,g);
+
+ ctx.strokeStyle="#b9e8ff";
+ ctx.lineWidth=2;
+ ctx.beginPath();
+ ctx.arc(player.x,player.y,21,0,Math.PI*2);
+ ctx.stroke();
 
  ctx.fillStyle="white";
- ctx.font="bold 15px Arial";
+ ctx.font="bold 16px Arial";
  ctx.textAlign="center";
  ctx.textBaseline="middle";
  ctx.fillText("17",player.x,player.y);
+}
 
- ctx.fillStyle="white";
- ctx.font="16px Arial";
- ctx.textAlign="left";
- ctx.fillText("Удары: "+kicks,48,55);
+function drawBall(){
+ ctx.beginPath();
+ ctx.ellipse(ball.x+3,ball.y+5,12,7,0,0,Math.PI*2);
+ ctx.fillStyle="rgba(0,0,0,.35)";
+ ctx.fill();
 
- requestAnimationFrame(draw);
+ let g=ctx.createRadialGradient(
+  ball.x-4,ball.y-5,1,
+  ball.x,ball.y,13
+ );
+ g.addColorStop(0,"white");
+ g.addColorStop(.8,"#e4e4e4");
+ g.addColorStop(1,"#777");
+
+ circle(ball.x,ball.y,11,g);
+
+ ctx.strokeStyle="#333";
+ ctx.lineWidth=1;
+ ctx.beginPath();
+ ctx.arc(ball.x,ball.y,8,0,Math.PI*2);
+ ctx.stroke();
+}
+
+function scoreGoal(side){
+ goals++;
+ shake=22;
+ goalSide=side;
+ message="ГОООООЛ!!!";
+ messageTime=100;
+ resetPositions();
+ document.getElementById("info").textContent=
+ "ГОЛЫ: "+goals+" | WASD — движение | ПРОБЕЛ — удар";
 }
 
 function update(){
@@ -176,30 +262,73 @@ function update(){
  if(keys["d"]||keys["arrowright"])dx++;
 
  if(dx||dy){
-  const length=Math.hypot(dx,dy);
-  player.x+=dx/length*player.speed;
-  player.y+=dy/length*player.speed;
+  let d=Math.hypot(dx,dy);
+  player.x+=dx/d*4.5;
+  player.y+=dy/d*4.5;
  }
 
- player.x=Math.max(65,Math.min(1035,player.x));
- player.y=Math.max(65,Math.min(585,player.y));
+ player.x=Math.max(60,Math.min(1040,player.x));
+ player.y=Math.max(60,Math.min(590,player.y));
 
  ball.x+=ball.vx;
  ball.y+=ball.vy;
- ball.vx*=0.985;
- ball.vy*=0.985;
+ ball.vx*=.985;
+ ball.vy*=.985;
 
- // Отскок мяча от границ поля
- if(ball.x<45||ball.x>1055)ball.vx*=-0.8;
- if(ball.y<40||ball.y>610)ball.vy*=-0.8;
+ // Физика ворот и голы
+ if(ball.x>460 && ball.x<640){
+  if(ball.y<35 && ball.y>5 && ball.vy<0){
+   scoreGoal(1);
+   return;
+  }
+  if(ball.y>615 && ball.y<645 && ball.vy>0){
+   scoreGoal(2);
+   return;
+  }
+ }
 
- ball.x=Math.max(45,Math.min(1055,ball.x));
- ball.y=Math.max(40,Math.min(610,ball.y));
+ // Столкновения с границами
+ if(ball.x-ball.r<35 || ball.x+ball.r>1065){
+  ball.vx*=-.8;
+  ball.x=Math.max(46,Math.min(1054,ball.x));
+ }
+ if(ball.y-ball.r<35 || ball.y+ball.r>615){
+  ball.vy*=-.8;
+  ball.y=Math.max(46,Math.min(604,ball.y));
+ }
 
- requestAnimationFrame(update);
+ if(shake>0)shake--;
+ if(messageTime>0)messageTime--;
 }
 
-update();
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ drawField();
+ drawGoal(0,1);
+ drawGoal(615,2);
+ drawBall();
+ drawPlayer();
+
+ if(messageTime>0){
+  ctx.fillStyle="white";
+  ctx.font="bold 48px Arial";
+  ctx.textAlign="center";
+  ctx.shadowColor="#000";
+  ctx.shadowBlur=10;
+  ctx.fillText(message,550,325);
+  ctx.shadowBlur=0;
+ }
+}
+
+function loop(){
+ if(playing){
+  update();
+  draw();
+ }
+ requestAnimationFrame(loop);
+}
+
+loop();
 </script>
 </body>
 </html>
